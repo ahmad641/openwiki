@@ -12,7 +12,7 @@ tags:
   - langchain
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-11T08:06:00.631Z
+    at: 2026-12-10T08:07:03.900Z
 sources:
   - id: openwiki-source-0ad86abe7202c4e4d6897f34
     resource: repo://src/agent/agent-backend.ts
@@ -50,13 +50,15 @@ sources:
     resource: repo://src/integrations/mcp/stdio.ts
   - id: openwiki-source-ebe194cbeaa2594a6699f9a1
     resource: repo://src/model-availability.ts
+  - id: openwiki-source-0770fdf80fcdcaa96b06ee77
+    resource: repo://test/agent/conversation-history-offload.test.ts
   - id: openwiki-source-21fe6d4741a8225393c37599
     resource: repo://test/agent/create-model.test.ts
   - id: openwiki-source-6e76d6023798412a72871e94
     resource: repo://test/agent/entra-auth.test.ts
   - id: openwiki-source-d485c898eb60ebb173072eab
     resource: repo://test/agent/stream-redaction.test.ts
-generated: { by: "openwiki/0.9.0", at: "2026-11-11T08:06:00.631Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-10T08:07:03.900Z" }
 ---
 
 # Agent Runtime, Models, and Middleware
@@ -169,7 +171,7 @@ For `gemini-enterprise`, the API surface is a function of the model id, not the 
 
 `createOpenWikiAgentGraph` constructs the DeepAgent from the initialized model. It creates an `OpenWikiLocalShellBackend` rooted at the run cwd (with `docsOnly` enabled for every command except chat), wraps it in a composite backend that adds fixed virtual mounts, and passes the middleware pipeline, connector tools, filesystem permissions, and command-specific system prompt to `createDeepAgent`. Before assembling the middleware it also resolves three pieces of localized runtime state: a translation plan (`resolveTranslationPlan`, defined for `update` runs only), the localized index heading labels (`resolveIndexLabels`) used by the deterministic directory indexes, and the localized fallback `conceptType` stamped on pages the OKF pass has to repair — both label maps fall back to English for languages not in the static tables.
 
-The composite backend (`createAgentBackend`) mounts two additional read-only virtual filesystems alongside the wiki backend: `/conversation_history/` for DeepAgents' history offload and `/skills/` for the bundled skills. A shared filesystem permission set additionally denies writes under both `/skills/**` and the conversation-history mount, and the composite backend converts a known upstream broad-glob recursion overflow into a bounded, model-facing "narrow your search" error instead of crashing the run.
+The composite backend (`createAgentBackend`, now living in `src/agent/agent-backend.ts` after being extracted from `src/agent/index.ts`) mounts two additional read-only virtual filesystems alongside the wiki backend: `/conversation_history/` for DeepAgents' history offload and `/skills/` for the bundled skills. A shared filesystem permission set (`AGENT_FILESYSTEM_PERMISSIONS`) additionally denies writes under both `/skills/**` and the conversation-history mount, so the agent cannot mutate the bundled skills or offloaded history. Before routing either tool to any mounted backend, the `OpenWikiCompositeBackend` validates the supplied glob filter: `globPatternError` rejects parenthesized glob patterns (any `(` or `)`) with a model-facing "disabled for safety" error, closing an unpatched picomatch denial-of-service, and `exceedsGlobBraceNesting` rejects brace nesting deeper than `MAX_GLOB_BRACE_NESTING` (100) with a "too deep" error. Both the override glob and override grep validate the supplied glob filter this way (grep passes its `glob` argument through the same check). The glob override still catches a `RangeError` with message "Maximum call stack size exceeded" thrown by upstream broad-glob recursion and converts it to a bounded "narrow your search" error instead of crashing the run. Ordinary filters and literal grep queries still pass through to the mounted backends unchanged. The brace-nesting and parenthesized-pattern rejection is pinned across both glob and grep, for `docsOnly` true and false, by `test/agent/conversation-history-offload.test.ts`.
 
 The middleware array is assembled conditionally. Personal (`local-wiki`) runs mount a filesystem middleware first — `createFilesystemMiddleware` over the composite backend with `AGENT_FILESYSTEM_PERMISSIONS` and the six `ls`/`read_file`/`glob`/`grep`/`write_file`/`edit_file` tools — because personal runs expose no shell tool regardless of command. Chat runs then mount nothing else. Non-chat runs append the optional translation middleware (when a plan resolved) followed by the OKF index middleware.
 

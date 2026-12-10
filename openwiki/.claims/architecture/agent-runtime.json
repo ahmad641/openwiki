@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:16a5b271de28114ef64db7b8801b6ff09fb5c40342d7936d7027d8069287b919",
+  "pageVersion": "sha256:7a9ad154bbc5bf58ca4f8dceabfb5ec4b231522e65cb4475eb32eb240898353d",
   "claims": [
     {
       "id": "claim_b135795717474452be15e901f67a507f",
@@ -268,11 +268,39 @@
     },
     {
       "id": "claim_87cc3f5537bc499b9868678a5fdb4c26",
-      "statement": "createAgentBackend wraps the wiki backend in an OpenWikiCompositeBackend that adds two read-only virtual mounts, /conversation_history/ for DeepAgents history offload and /skills/ for bundled skills, and converts DeepAgents' recoverable broad-glob recursion overflow into a bounded model-facing narrow-your-search error.",
+      "statement": "createAgentBackend (extracted from src/agent/index.ts into src/agent/agent-backend.ts, where index.ts now re-exports it alongside AGENT_FILESYSTEM_PERMISSIONS and CONVERSATION_HISTORY_MOUNT) wraps the wiki backend in an OpenWikiCompositeBackend that mounts two read-only virtual filesystems — /conversation_history/ for DeepAgents history offload and /skills/ for bundled skills — and AGENT_FILESYSTEM_PERMISSIONS denies writes under both /skills/** and the conversation-history mount. Before routing to any mounted backend, OpenWikiCompositeBackend validates the supplied glob filter in both glob and grep: globPatternError rejects parenthesized glob patterns (any ( or )) with a model-facing 'disabled for safety' error (closing an unpatched picomatch denial of service), and exceedsGlobBraceNesting rejects brace nesting deeper than MAX_GLOB_BRACE_NESTING (100) with a 'too deep' error; the glob override also catches a 'Maximum call stack size exceeded' RangeError from upstream broad-glob recursion and converts it to a bounded 'narrow your search' error, while ordinary filters and literal grep queries still pass through. The brace-nesting and parenthesized-pattern rejection is pinned across both glob and grep, for docsOnly true and false, by test/agent/conversation-history-offload.test.ts.",
       "evidence": [
         {
-          "resource": "repo://src/agent/agent-backend.ts#L84-L138",
-          "version": "repo-lines-v1:sha256:011aeee1a5001cdba35f6a6e2488762450632f5cacc9046ed0af8f282b2304c9:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmE4Yjg3ZTBmYjM0ODIwZDY0NTY5ODQzYmE1YzNhMWRlMjZkNGE4Y2Y4MTU4OWEzYTliYzQxNWFlOTgwNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmMGIxNjkyZTQ2ZmI4ODA0YmQ3N2QyNjczYzk0ODQ2MjJmZjdjNGFmYWNiOGVjOTIzNjkwYzliNzRlZGVhOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://src/agent/agent-backend.ts#L112-L158",
+          "version": "repo-lines-v1:sha256:495d49e3e71efec11dc38b36db31bbb4c0ea2490e5c31b7cadcd342d35ff8792:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzMTQyNjRmZmIxYjZkMTUyYTUxNzhlMTEwMzliMWY0NjQ4M2E2MGYwYzlkNmI1NmIyZWE5NjNhNmMyOGQxNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/agent/agent-backend.ts#L23-L36",
+          "version": "repo-lines-v1:sha256:dd1c2e099ff0b73b338750f6b186c800fd064f34643c056acaf409215453a98d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlNzU4N2Y0NDAyZjUxMTU3OGQxMTBhYzc0MGNlYmY3ZDA3NzAwNjNkMmVlMDdjNjc0OWIwYjkyMzlmZGI0NmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyOTdjZDQyZGMxMWUxNjJiZGE1ZjgwMzEwOTQxN2UyODJlZTc1ZjI5NjVjMDE4NGYxZTE4ZmI3YmRiMzQ0NGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyMGU4ZmI5ZTVkOWM1ZWVhZTc2MjUxZjU0ZTJlNGE2ZGZjZDUzNTBlZDk1MmM0MWRlOTc3MWQxMjk3NDQzYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3ZjdjNmYxYTFjMGNjOWUyZmI0ODYzYmNhMDEyZTMwZmYyNjMwOWY5NTZhM2Q1YzIwMzExMDljOWIxNDJkZTAifQ"
+        },
+        {
+          "resource": "repo://src/agent/agent-backend.ts#L53-L60",
+          "version": "repo-lines-v1:sha256:3152c03867bef691a3c74eb7fb48f2f94d8a8733f10a5e43eaeb33b0c2e8a708:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGRhMjE1ZjY3OThhMjQ1OTVmODVmYjI0M2RiOTA0YTM2ZTg5M2JhYmRkNGM2YjNjODU3YzM1MzEzNzgxNTQ5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjg5MmNkZmIxYjFhZWUyNmRlZDViZTNhM2Y0Y2QyY2UzZGU4ZDc5MWZiZTNkYmY3MWIzYjI0NDhjMzJkMTQxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzE1OWQ0YzYzOGIxNWEyMGM1ZjE0ZWNlNDAyMWU2ODFhOTNhOWU2YzJjNzhhNjM2NzhhODM4MDVjNWRjMjMyMSJ9"
+        },
+        {
+          "resource": "repo://src/agent/agent-backend.ts#L84-L110",
+          "version": "repo-lines-v1:sha256:7256ef5088b5a34313c7f79afed55a0197f9b34377395911529dd92a674137ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1YTUxZjdhNjM5OGZmOWZiOGMzZjc1NzM1NDdjMGFlNGRlMDk4MjMyMTExMjIxYzM0OGQ2N2Q1YzhkNzIxNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxMjI2MTUzMTczZDExNDA2MjNkZTVkYjM0ZWJlYzUzZGQ0ZTMzYTc0ZDBjMThiZmU5OGRlOTY0MzAxM2ZjM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkZDFjNDJiMWM3N2UwM2UwZjJlYTE4OWU5MWI3YjYxZjYxMGYyZjVkYTg1MDFlYzQ0YmYxOTY1ZmM0MmZlYzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiZWY3Mzk2YmQxYTYyMjcyNDQ3N2RkZGI2ZmYyNTVkOTEzOTFhZDUyMGYwMGE3MmZjYTZjZTgyODdhNzdlZDAifQ"
+        },
+        {
+          "resource": "repo://src/agent/index.ts#L59-L64",
+          "version": "repo-lines-v1:sha256:73d6b811b3ae1f279d85d154b4e417d621bb516db5cd74af6018846b11882d45:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBmZDdhYTMyMmUwNWE3ZjRiNDI0NGVlMGE2YzU4MDMxMjAwMTBiNTEzNTJkZjBiNjRhMDNhYjU1ODAxNjM5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRjNzAyOWRiZWNlMDhlNGFkY2U4NjkxYzA0ZGVjNmIzMDgzYTUyZmFlY2FkM2M0MmUzMGU3MGZhYmIyODVmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWFlOTU5OGQwODg1N2UyNzJiOTQ2ZTZiMzAxYTkwNzJjMmVkY2Q0MzBkMjdlODk1ZTQyM2UwYTkxOWZiYjM3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGQ1NjU4M2EyYmJhM2I3Yjc4ZDJjNmZkMWNiMTg0ZmI2ZWY4MGRkNzI4ZDQ4NzE0ZDgyNTYzMDA2MDIxNTk2NCJ9"
+        },
+        {
+          "resource": "repo://src/agent/index.ts#L84-L87",
+          "version": "repo-lines-v1:sha256:b1463ab047145da1af9af8a8ae290975b85c3873451afbfead208ef74c1f7f45:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTliNmExOWM1Y2EyY2YyMmE2OGNiY2ZjNjU5YWM5ODdjNWY0NmQwZGQ1ODlkZDNkMzk3NjgxNzIxZThjMzQyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTE5NDFkNWM4ZGJlZGQ1M2ZmZTdlN2E2NmI2ODRhMGQ5YTcxNTk4ZjFmYjc4MjkxMGFjMzJlYjEwMTRmOGQ3ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTJhNjIwODZhNDIwM2U2MTM0NDliOTRmNzcwNTJjMDFjZmI1NGZhYTYxZTY4Y2M2ODRjOTcxZjJiYWRkODNhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTkyOTcwODNhNGY5ODM5ZTdhY2YwYTYxMDAyYjhlMGVjZmNlYmM4NzUwZmI2ZmY2YTVhMjQ0MjU4YmM5ZjQ4ZCJ9"
+        },
+        {
+          "resource": "repo://test/agent/conversation-history-offload.test.ts#L224-L241",
+          "version": "repo-lines-v1:sha256:2195dbdc0d38cf6cc02844550cc492de106f597e42d4410217dfe8c135063c44:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1M2MzNDc4MTkwNzRmM2E5Y2RhNzI0MTU1Zjg2NjU4M2E1N2JhMTcxN2ViMmI1NTVmN2NjMzk0NzhkNTRjOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMWIyZmI4MjU5YjNiOTk5YzM2NmFhNTE1MWZhYTMyNTMzOTY4OWYwYjlkYTcwOGQxYWQxZDdjMmFkOTZkZWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzMzQwMjlmNDAxMzFmNzg2OTU4OWY0NWY5NDI3YzM3NzgwMjAyZjhlY2NiOTRjNTQ2Mjg4ZDgxMTNhODU5MmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1YjJkOTMzYzE3OGRkODlmYjAwMjg3M2U1NDFkMDc3ZDE1MDRjMzk4MDU4ZGNkOTYxYjc0MDI3NWJiNzA2YmQifQ"
+        },
+        {
+          "resource": "repo://test/agent/conversation-history-offload.test.ts#L32-L114",
+          "version": "repo-lines-v1:sha256:032d9f24e49d16b1560ea57f15af582cd8988d631bff137bea9c2c3504c75948:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhZjYxNjFiMzdlN2NiZjk2NDUxOTgzMDcwNTViMTBjZGY0YWI2YzYyODIzYzBiMzYxOTlmMGQzYTBkZjZkYWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhN2I1YWZlMjkwNDkyYWM0N2RlNGE3ZWZhNjdhZDMzOTcwYmUyYTQ5YjEyMDk0YjQ4MmQ2NjZjZTQxMmU4NDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2NmVjOTNlZGI5NWQ4N2VlZjA1NzY4Mzk3NDI2NzI5NWZhNDVmZjQ4MmIwMGUzMmZlNzI5N2EyNTU4ODhmZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkOTAyYmQwZjc2NjEwZDBiNmY2ZTc0OWVmMWQwYzg5NTVjNWE4MDNiZDMzODgyYmZkZjI2MjU3YzFhZWQyODgifQ"
         }
       ]
     },
@@ -281,7 +309,7 @@
       "statement": "AGENT_FILESYSTEM_PERMISSIONS deny writes under /skills/** and the conversation-history mount, and these permissions are passed to createDeepAgent so the agent cannot mutate the bundled skills or offloaded history.",
       "evidence": [
         {
-          "resource": "repo://src/agent/agent-backend.ts#L53-L60",
+          "resource": "repo://src/agent/agent-backend.ts#L65-L72",
           "version": "repo-lines-v1:sha256:4ecdbd7235f075582b17776050ba8c5edae5fc6d3ed1c10a92bc7fecb4879fbc:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTUzNjVmZThlMmQ0ZWM0ZTYzZmM4MjY1NmJlOTZkNzE0NzgyMWMxM2UxMmRjNjRhNzgyMTI0YTMyMzEzOTIzZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjAyZDJjMGQ2ZGM1ZTc0ZDkyZmExNGI5MWRiZWEyNjQwOTBiZWIzNWZkYjkxODhkOWIzNDExODFkY2U5ZjRjZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWNhMzYzOGU5ZmQ4ZGI1OGUyZmIyNTg5YWZjNmJhMDAxOTBjZjYwMTM0NDI3MjM4MmJmMmY0ODVhYzk5MjkxZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDE2MTU4ZTU0ODk2NDRkNzFlYjJmYjdiNWFjYTJhYTU0MmE0NTJlYmEyNmVjMjFjNzA0Y2M3OWQzMjc3OTRjMyJ9"
         },
         {
@@ -857,6 +885,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-11T08:06:00.631Z"
+    "at": "2026-12-10T08:07:03.900Z"
   }
 }

@@ -35,12 +35,14 @@ sources:
     resource: repo://src/config/constants.ts
   - id: openwiki-source-c923e23504de7a6af7799a24
     resource: repo://src/scheduling/schedules.ts
+  - id: openwiki-source-619574be5673e1bc96e66fd0
+    resource: repo://test/gitlab-example-security.test.ts
   - id: openwiki-source-7cf549510278a62e11ae8280
     resource: repo://test/scheduling/schedules.test.ts
-generated: { by: "openwiki/0.7.1", at: "2026-10-07T08:10:39.081Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-10T08:07:03.900Z" }
 verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-02T08:07:01.639Z
+  - by: openwiki/0.9.0
+    at: 2026-12-10T08:07:03.900Z
 ---
 
 # CI Scheduling and Self-Update
@@ -211,7 +213,11 @@ Every example follows the same shape:
    `git diff --quiet` over the documentation paths (`openwiki`, `AGENTS.md`,
    `CLAUDE.md`, and the workflow file) and exit early with "OpenWiki is already up
    to date." when there is no diff; otherwise they create a branch, commit,
-   push, and open a merge/pull request through the provider's REST API.
+   push, and open a merge/pull request through the provider's REST API. The two
+   differ in how they push the branch: Bitbucket authenticates inline with an
+   `x-token-auth` URL (`https://x-token-auth:${OPENWIKI_BITBUCKET_TOKEN}@...`),
+   whereas GitLab uses an **ephemeral credential helper** so the token never
+   appears in the remote URL (see the GitLab section below).
 4. **Annotate and propagate the outcome.** All GitHub workflows emit a run
    notice linking the created PR (`::notice title=OpenWiki update pull request`)
    when a PR was opened, then a trailing **"Propagate OpenWiki failure"** step
@@ -316,6 +322,39 @@ may never run. Organization policies may require a GitHub App token instead of a
 personal access token. Keep the workflow's `add-paths` restricted to generated
 documentation, pin every action and package version, and do not auto-merge
 changes to executable workflow files.
+
+### GitLab push credential hygiene
+
+The GitLab example (`examples/openwiki-update.gitlab-ci.yml`) pushes the update
+branch with an **ephemeral credential helper** so the `OPENWIKI_GITLAB_TOKEN`
+never appears in a remote URL and never reaches shell tracing:
+
+1. **Disable tracing.** The push block opens with `set +x` so the token is not
+   echoed into the job log while the helper can read it.
+2. **Write a temporary helper.** A shell script is created under `mktemp` and
+   `chmod 700`'d. Its body, written through a quoted heredoc (`<<'EOF'`) so the
+   token variable is not expanded at write time, emits `username=oauth2` and
+   `password=$OPENWIKI_GITLAB_TOKEN` on a `get` request. A trap removes the
+   file on exit.
+3. **Push with the helper.** Git is invoked as
+   `git -c credential.helper= -c credential.helper="$credential_helper" push
+   "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" "$OPENWIKI_BRANCH"`. The
+   first `-c credential.helper=` clears any inherited helper; the second binds
+   the temporary one for this push only.
+4. **Clean up.** The helper is removed (`rm -f`) and the trap cleared (`trap -
+   EXIT`) immediately after the push, so no credential material lingers.
+
+`OPENWIKI_GITLAB_TOKEN` must be configured as a **protected, masked** CI/CD
+variable so it is only exposed to protected branches/tags and is never printed
+in the log. The merge request itself is then opened through GitLab's REST API
+with `PRIVATE-TOKEN: ${OPENWIKI_GITLAB_TOKEN}`.
+
+This credential hygiene is pinned by
+`test/gitlab-example-security.test.ts`, which parses the example YAML and
+asserts that no `https?://user@host` URL appears, and that `set +x`,
+`credential.helper="$credential_helper"`, the heredoc `<<'EOF'`, the token
+variable `"$OPENWIKI_GITLAB_TOKEN"`, and the push URL form
+`push "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"` are all present.
 
 ### Scheduling and gating
 
